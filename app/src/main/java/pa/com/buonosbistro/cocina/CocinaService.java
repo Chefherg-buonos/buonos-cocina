@@ -135,7 +135,9 @@ public class CocinaService extends Service {
     }
 
     private void alertas(JSONArray abiertas, JSONObject cfg) {
-        if (abiertas == null || cfg == null || cfg.optInt("on") != 1) { etapas.clear(); return; }
+        if (abiertas == null || cfg == null) { etapas.clear(); return; }
+        boolean on = cfg.optInt("on") == 1;
+        int cadaRet = cfg.optInt("ret_cada");
         int a1 = cfg.optInt("a1"), a2 = cfg.optInt("a2"), lim = Math.max(1, cfg.optInt("lim", 20)), rep = cfg.optInt("rep");
         java.util.HashSet<String> vivas = new java.util.HashSet<String>();
         for (int i = 0; i < abiertas.length(); i++) {
@@ -146,6 +148,14 @@ public class CocinaService extends Service {
             vivas.add(k);
             int[] st = etapas.get(k);
             if (st == null) { st = new int[]{0, 0}; etapas.put(k, st); }
+            if ("retiro".equals(o.optString("tipo"))) { // listo, esperando al cadete: aviso cada X minutos
+                if (cadaRet > 0 && min >= cadaRet && min - st[1] >= cadaRet) {
+                    st[1] = min; Sonido.sonar(this, "campana", "");
+                    Sonido.decirTexto(this, texto(cfg.optString("ret_texto"), orden, min, lim));
+                }
+                continue;
+            }
+            if (!on) continue;
             if (min >= lim) {
                 if (st[0] < 3) { st[0] = 3; st[1] = min; Sonido.alarma(this); Sonido.decirTexto(this, texto(cfg.optString("tl"), orden, min, lim)); }
                 else if (rep > 0 && min - st[1] >= rep) { st[1] = min; Sonido.alarma(this); Sonido.decirTexto(this, texto(cfg.optString("tr"), orden, min, lim)); }
