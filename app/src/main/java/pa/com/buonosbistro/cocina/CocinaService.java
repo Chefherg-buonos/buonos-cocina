@@ -98,7 +98,8 @@ public class CocinaService extends Service {
         String clave = p.getString("clave", ""), base = p.getString("url", "");
         if (clave.length() < 32 || !base.startsWith("https://")) return;
         Impresora.conectar(this);
-        String r = pedir(base + "pendiente", clave, "{}");
+        String cats = p.getString("cats", "[]");
+        String r = pedir(base + "pendiente", clave, "{\"cats\":" + (cats.startsWith("[") ? cats : "[]") + "}");
         if (r == null) return;
         ultimoOk = System.currentTimeMillis();
         Diag.ultimaConsulta = ultimoOk;

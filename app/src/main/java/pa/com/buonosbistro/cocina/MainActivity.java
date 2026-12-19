@@ -101,6 +101,11 @@ public class MainActivity extends Activity {
             CocinaService.iniciar(MainActivity.this);
         }
 
+        /** Categorías que imprime este equipo (JSON de ids; vacío = todas). */
+        @JavascriptInterface public void guardarCats(String json) {
+            getSharedPreferences(CocinaService.PREFS, MODE_PRIVATE).edit().putString("cats", json == null ? "[]" : json).apply();
+        }
+
         /** ¿El segundo plano está imprimiendo? (para que la página no imprima dos veces) */
         @JavascriptInterface public boolean servicio() {
             return CocinaService.activo && CocinaService.configurado(MainActivity.this);
