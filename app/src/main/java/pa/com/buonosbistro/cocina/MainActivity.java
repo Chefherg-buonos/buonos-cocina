@@ -83,7 +83,12 @@ public class MainActivity extends Activity {
 
     /** Lo que la página puede pedirle al equipo. */
     class Puente {
-        @JavascriptInterface public String version() { return "3"; }
+        @JavascriptInterface public String version() { return "4"; }
+
+        /** Dice un texto en voz alta con la voz del equipo. */
+        @JavascriptInterface public void hablar(final String texto) {
+            new Thread(new Runnable() { public void run() { Sonido.decirTexto(MainActivity.this, texto); } }).start();
+        }
 
         /** Diagnóstico para ⚙️: impresora, conexión con Operaciones y último error. */
         @JavascriptInterface public String estado() {

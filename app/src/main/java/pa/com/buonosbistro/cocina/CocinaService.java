@@ -105,6 +105,7 @@ public class CocinaService extends Service {
         JSONArray coms = resp.optJSONArray("comandas");
         imprimirRecibos(base, clave, resp.optJSONArray("recibos"));
         imprimirWeb(base, clave, resp.optJSONArray("web"));
+        try { alertas(resp.optJSONArray("abiertas"), resp.optJSONObject("alertas")); } catch (Exception ignored) { }
         if (coms == null || coms.length() == 0) return;
         if (!Impresora.lista()) { Diag.ultimoError = "hay comandas pero la impresora no está conectada"; return; } // no se marca nada: sale apenas vuelva
         sonar();
@@ -124,6 +125,38 @@ public class CocinaService extends Service {
     }
 
     private boolean imprimir(byte[] datos) { return Impresora.imprimir(this, datos); }
+
+    /* ---------- Alertas de tiempo: tono, voz y alarma a medida que pasan los minutos ---------- */
+    private final java.util.HashMap<String, int[]> etapas = new java.util.HashMap<String, int[]>(); // clave -> {etapa, min del último aviso}
+
+    private String texto(String plantilla, String orden, int min, int lim) {
+        return plantilla.replace("{orden}", orden).replace("{min}", String.valueOf(min))
+                .replace("{faltan}", String.valueOf(Math.max(0, lim - min))).replace("{limite}", String.valueOf(lim));
+    }
+
+    private void alertas(JSONArray abiertas, JSONObject cfg) {
+        if (abiertas == null || cfg == null || cfg.optInt("on") != 1) { etapas.clear(); return; }
+        int a1 = cfg.optInt("a1"), a2 = cfg.optInt("a2"), lim = Math.max(1, cfg.optInt("lim", 20)), rep = cfg.optInt("rep");
+        java.util.HashSet<String> vivas = new java.util.HashSet<String>();
+        for (int i = 0; i < abiertas.length(); i++) {
+            JSONObject o = abiertas.optJSONObject(i);
+            if (o == null) continue;
+            String k = o.optString("k"), orden = o.optString("orden");
+            int min = o.optInt("min");
+            vivas.add(k);
+            int[] st = etapas.get(k);
+            if (st == null) { st = new int[]{0, 0}; etapas.put(k, st); }
+            if (min >= lim) {
+                if (st[0] < 3) { st[0] = 3; st[1] = min; Sonido.alarma(this); Sonido.decirTexto(this, texto(cfg.optString("tl"), orden, min, lim)); }
+                else if (rep > 0 && min - st[1] >= rep) { st[1] = min; Sonido.alarma(this); Sonido.decirTexto(this, texto(cfg.optString("tr"), orden, min, lim)); }
+            } else if (a2 > 0 && min >= a2 && st[0] < 2) {
+                st[0] = 2; Sonido.decirTexto(this, texto(cfg.optString("t2"), orden, min, lim));
+            } else if (a1 > 0 && min >= a1 && st[0] < 1) {
+                st[0] = 1; Sonido.sonar(this, "campana", "");
+            }
+        }
+        etapas.keySet().retainAll(vivas); // las que ya se marcaron Listo salen de la lista
+    }
 
     /** Pedidos de la página web: salen como comanda con los datos de entrega. */
     private void imprimirWeb(String base, String clave, JSONArray web) throws Exception {

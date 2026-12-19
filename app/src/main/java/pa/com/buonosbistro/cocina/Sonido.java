@@ -83,15 +83,23 @@ class Sonido {
         }
     }
 
-    private static void hablar(final Context c) {
-        final String texto = "¡Nueva comanda en Buonos Bistró!";
+    private static void hablar(final Context c) { decirTexto(c, "¡Nueva comanda en Buonos Bistró!"); }
+
+    /** Dice un texto en voz alta (alertas de tiempo). Espera a que termine más o menos. */
+    static void decirTexto(final Context c, final String texto) {
+        if (texto == null || texto.trim().length() == 0) return;
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        try { am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0); } catch (Exception ignored) { }
         if (voz == null) {
             voz = new TextToSpeech(c.getApplicationContext(), new TextToSpeech.OnInitListener() {
                 public void onInit(int st) { if (st == TextToSpeech.SUCCESS) { voz.setLanguage(new Locale("es", "ES")); decir(texto); } }
             });
         } else decir(texto);
-        try { Thread.sleep(2500); } catch (Exception ignored) { }
+        try { Thread.sleep(Math.min(9000, 1500 + texto.length() * 70L)); } catch (Exception ignored) { }
     }
+
+    /** Alarma fuerte (tiempo límite). */
+    static void alarma(Context c) { sonar(c, "alarma", ""); }
 
     @SuppressWarnings("deprecation")
     private static void decir(String t) {
