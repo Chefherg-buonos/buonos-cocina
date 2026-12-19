@@ -5,6 +5,9 @@ App Android para el **Sunmi V2 Pro** de la cocina de Buonos Bistró.
 - Abre la pantalla **👨‍🍳 Cocina** de Buonos Operaciones (`operaciones.buonosbistro.com.pa`).
 - Imprime las comandas **solo**, en la impresora interna del Sunmi (sin RawBT, sin tocar).
 - Pantalla siempre encendida y sonido de alerta sin tocar la pantalla.
+- **Segundo plano:** un servicio permanente («Buonos Cocina activa») revisa cada 4 s, suena e imprime
+  aunque la pantalla esté apagada o haya otra app abierta. Arranca solo al encender el equipo.
+  La clave del equipo la toma sola al entrar con el usuario de cocina (se cambia en Operaciones → Ajustes).
 
 ## Descargar
 Cada cambio en `main` construye el instalador. Descárgalo desde **Releases → buonos-cocina.apk**

@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // cocina: pantalla siempre encendida
         conectarImpresora();
+        if (CocinaService.configurado(this)) CocinaService.iniciar(this);
 
         web = new WebView(this);
         setContentView(web);
@@ -72,7 +73,23 @@ public class MainActivity extends Activity {
 
     /** Lo que la página puede pedirle al equipo. */
     class Puente {
-        @JavascriptInterface public String version() { return "1"; }
+        @JavascriptInterface public String version() { return "2"; }
+
+        /** La página (con la sesión de cocina) entrega la clave del equipo: arranca el segundo plano. */
+        @JavascriptInterface public void guardarClave(String clave, String url) {
+            if (clave == null || clave.length() < 32 || url == null || !url.startsWith("https://" + HOST + "/")) return;
+            getSharedPreferences(CocinaService.PREFS, MODE_PRIVATE).edit().putString("clave", clave).putString("url", url.endsWith("/") ? url : url + "/").apply();
+            CocinaService.iniciar(MainActivity.this);
+        }
+
+        /** ¿El segundo plano está imprimiendo? (para que la página no imprima dos veces) */
+        @JavascriptInterface public boolean servicio() {
+            return CocinaService.activo && CocinaService.configurado(MainActivity.this);
+        }
+
+        @JavascriptInterface public void probar() {
+            startService(new android.content.Intent(MainActivity.this, CocinaService.class).setAction("probar"));
+        }
 
         @JavascriptInterface public boolean hayImpresora() {
             if (impresora == null) conectarImpresora();
