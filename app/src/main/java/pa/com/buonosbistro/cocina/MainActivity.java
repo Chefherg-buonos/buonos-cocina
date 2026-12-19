@@ -101,6 +101,17 @@ public class MainActivity extends Activity {
             CocinaService.iniciar(MainActivity.this);
         }
 
+        /** Tono de comanda nueva elegido en ⚙️ (y la dirección del audio propio, si lo hay). */
+        @JavascriptInterface public void guardarTono(String tono, String propio) {
+            getSharedPreferences(CocinaService.PREFS, MODE_PRIVATE).edit().putString("tono", tono == null ? "buonos" : tono).putString("propio", propio == null ? "" : propio).apply();
+        }
+
+        /** Suena el tono elegido, desde el equipo (lo mismo que se oirá con la pantalla apagada). */
+        @JavascriptInterface public void sonar() {
+            final android.content.SharedPreferences p = getSharedPreferences(CocinaService.PREFS, MODE_PRIVATE);
+            new Thread(new Runnable() { public void run() { Sonido.sonar(MainActivity.this, p.getString("tono", "buonos"), p.getString("propio", "")); } }).start();
+        }
+
         /** Categorías que imprime este equipo (JSON de ids; vacío = todas). */
         @JavascriptInterface public void guardarCats(String json) {
             getSharedPreferences(CocinaService.PREFS, MODE_PRIVATE).edit().putString("cats", json == null ? "[]" : json).apply();

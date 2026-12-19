@@ -84,7 +84,7 @@ class Ticket {
         for (int i = 0; i < items.length(); i++) if (items.optJSONObject(i).optInt("cambio") == 1) cambio = true;
         String titulo = k.optString("titulo"), sub = "";
         if (titulo.startsWith("LLEVAR: ")) { sub = titulo.substring(8); titulo = "PARA LLEVAR"; }
-        t.centro().neg(true).grande().ln(cambio ? "** CAMBIO **" : "COMANDA");
+        t.centro().neg(true).grande().ln(cambio ? "** CAMBIO **" : k.optBoolean("adicional") ? "ADICIONAL" : "COMANDA");
         t.ln(titulo.length() > 16 ? titulo.substring(0, 16) : titulo).normal();
         if (sub.length() > 0) t.ln(sub);
         t.neg(false).izq().linea('-');

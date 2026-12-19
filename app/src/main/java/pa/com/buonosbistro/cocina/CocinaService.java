@@ -8,8 +8,6 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
@@ -125,15 +123,8 @@ public class CocinaService extends Service {
     private boolean imprimir(byte[] datos) { return Impresora.imprimir(this, datos); }
 
     private void sonar() {
-        try {
-            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-            int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
-            am.setStreamVolume(AudioManager.STREAM_ALARM, max, 0);
-            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
-            // Timbre de cocina: tres toques, distinto a cualquier otra app
-            for (int i = 0; i < 3; i++) { tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 350); Thread.sleep(550); }
-            tg.release();
-        } catch (Exception ignored) { }
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        Sonido.sonar(this, p.getString("tono", "buonos"), p.getString("propio", ""));
     }
 
     /** POST con la clave del equipo. Devuelve el cuerpo, o null si falló. Si la clave ya no sirve, la borra. */
