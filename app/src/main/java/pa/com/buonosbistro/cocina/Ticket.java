@@ -84,15 +84,22 @@ class Ticket {
         for (int i = 0; i < items.length(); i++) if (items.optJSONObject(i).optInt("cambio") == 1) cambio = true;
         String titulo = k.optString("titulo"), sub = "";
         if (titulo.startsWith("LLEVAR: ")) { sub = titulo.substring(8); titulo = "PARA LLEVAR"; }
-        t.centro().neg(true).grande().ln(cambio ? "** CAMBIO **" : k.optBoolean("adicional") ? "ADICIONAL" : "COMANDA");
+        String enc = k.optString("encabezado", "");
+        t.centro().neg(true).grande().ln(cambio ? "** CAMBIO **" : k.optBoolean("adicional") ? "ADICIONAL" : enc.length() > 0 ? enc : "COMANDA");
         t.ln(titulo.length() > 16 ? titulo.substring(0, 16) : titulo).normal();
         if (sub.length() > 0) t.ln(sub);
         t.neg(false).izq().linea('-');
         String cuenta = String.valueOf(k.optInt("cuenta"));
         while (cuenta.length() < 4) cuenta = "0" + cuenta;
-        t.dos("Cuenta #" + cuenta, k.optString("hora"));
+        String ref = k.optString("ref", "");
+        t.dos(ref.length() > 0 ? ref : "Cuenta #" + cuenta, k.optString("hora"));
         if (k.optString("zona").length() > 0) t.ln("Zona: " + k.optString("zona"));
         if (k.optString("mesero").length() > 0) t.ln("Mesero: " + k.optString("mesero"));
+        JSONArray datos = k.optJSONArray("datos"); // pedidos web: cliente, entrega, teléfono, pago…
+        if (datos != null && datos.length() > 0) {
+            t.linea('-');
+            for (int i = 0; i < datos.length(); i++) { String d = datos.optString(i); if (d.length() > 0) t.envuelto(d, "  "); }
+        }
         t.linea('=');
         double total = 0;
         for (int i = 0; i < items.length(); i++) {
@@ -114,8 +121,12 @@ class Ticket {
             if (nota.length() > 0 && !"null".equals(nota)) { t.neg(true); t.sangrar(nota.toUpperCase(), "   >> "); t.neg(false); }
             t.linea(i == items.length() - 1 ? '=' : '-');
         }
+        String ng = k.optString("nota_general", "");
+        if (ng.length() > 0 && !"null".equals(ng)) { t.izq().neg(true); t.envuelto("NOTA: " + ng.toUpperCase(), "  "); t.neg(false); t.linea('='); }
         long n = Math.round(total);
         t.centro().neg(true).ln(n + (n == 1 ? " articulo" : " articulos")).neg(false);
+        String pie = k.optString("pie", "");
+        if (pie.length() > 0) { t.neg(true).grande().ln(pie).normal().neg(false); }
         return t.fin();
     }
 

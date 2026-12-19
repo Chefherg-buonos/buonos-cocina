@@ -104,6 +104,7 @@ public class CocinaService extends Service {
         JSONObject resp = new JSONObject(r);
         JSONArray coms = resp.optJSONArray("comandas");
         imprimirRecibos(base, clave, resp.optJSONArray("recibos"));
+        imprimirWeb(base, clave, resp.optJSONArray("web"));
         if (coms == null || coms.length() == 0) return;
         if (!Impresora.lista()) { Diag.ultimoError = "hay comandas pero la impresora no está conectada"; return; } // no se marca nada: sale apenas vuelva
         sonar();
@@ -123,6 +124,18 @@ public class CocinaService extends Service {
     }
 
     private boolean imprimir(byte[] datos) { return Impresora.imprimir(this, datos); }
+
+    /** Pedidos de la página web: salen como comanda con los datos de entrega. */
+    private void imprimirWeb(String base, String clave, JSONArray web) throws Exception {
+        if (web == null || web.length() == 0 || !Impresora.lista()) return;
+        sonar();
+        JSONArray hechos = new JSONArray();
+        for (int i = 0; i < web.length(); i++) {
+            JSONObject k = web.getJSONObject(i);
+            if (imprimir(Ticket.comanda(k))) hechos.put(k.optInt("web_id"));
+        }
+        if (hechos.length() > 0) pedir(base + "hecho", clave, new JSONObject().put("web", hechos).toString());
+    }
 
     /** Recibos y facturas de Uber Eats / PedidosYa: llegan ya armados desde la caja (igual que siempre, con CUFE y QR). */
     private void imprimirRecibos(String base, String clave, JSONArray recs) throws Exception {
