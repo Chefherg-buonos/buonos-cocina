@@ -101,7 +101,9 @@ public class CocinaService extends Service {
         if (r == null) return;
         ultimoOk = System.currentTimeMillis();
         Diag.ultimaConsulta = ultimoOk;
-        JSONArray coms = new JSONObject(r).optJSONArray("comandas");
+        JSONObject resp = new JSONObject(r);
+        JSONArray coms = resp.optJSONArray("comandas");
+        imprimirRecibos(base, clave, resp.optJSONArray("recibos"));
         if (coms == null || coms.length() == 0) return;
         if (!Impresora.lista()) { Diag.ultimoError = "hay comandas pero la impresora no está conectada"; return; } // no se marca nada: sale apenas vuelva
         sonar();
@@ -121,6 +123,19 @@ public class CocinaService extends Service {
     }
 
     private boolean imprimir(byte[] datos) { return Impresora.imprimir(this, datos); }
+
+    /** Recibos y facturas de Uber Eats / PedidosYa: llegan ya armados desde la caja (igual que siempre, con CUFE y QR). */
+    private void imprimirRecibos(String base, String clave, JSONArray recs) throws Exception {
+        if (recs == null || recs.length() == 0 || !Impresora.lista()) return;
+        JSONArray hechos = new JSONArray();
+        for (int i = 0; i < recs.length(); i++) {
+            JSONObject x = recs.getJSONObject(i);
+            byte[] datos;
+            try { datos = android.util.Base64.decode(x.optString("datos"), android.util.Base64.DEFAULT); } catch (Exception e) { continue; }
+            if (imprimir(datos)) hechos.put(x.optString("id"));
+        }
+        if (hechos.length() > 0) pedir(base + "hecho", clave, new JSONObject().put("recibos", hechos).toString());
+    }
 
     private void sonar() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
