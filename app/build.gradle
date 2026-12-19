@@ -16,7 +16,22 @@ android {
         versionName "1.0.${nro}"
     }
 
+    // Firma fija (clave de depuración estándar, contraseña «android») con esquema V1 + V2:
+    // los Sunmi con Android 7 rechazan («App not installed») los APK firmados solo con V2,
+    // y una firma fija permite instalar las versiones nuevas encima de la anterior.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+            enableV1Signing true
+            enableV2Signing true
+        }
+    }
+
     buildTypes {
+        debug { signingConfig signingConfigs.debug }
         release { minifyEnabled false }
     }
 
