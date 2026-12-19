@@ -14,9 +14,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import com.sunmi.peripheral.printer.InnerPrinterCallback;
-import com.sunmi.peripheral.printer.InnerPrinterManager;
-import com.sunmi.peripheral.printer.SunmiPrinterService;
 
 /**
  * Buonos Cocina: abre la pantalla de Cocina de Buonos Operaciones y le da a la página
@@ -29,16 +26,15 @@ public class MainActivity extends Activity {
     static final String INICIO = "https://" + HOST + "/?bo_app=1&ir=cocina";
 
     private WebView web;
-    private volatile SunmiPrinterService impresora;
+    private final android.os.Handler ui = new android.os.Handler();
+    private boolean sinRed = false;
 
-    private final InnerPrinterCallback alConectar = new InnerPrinterCallback() {
-        @Override protected void onConnected(SunmiPrinterService service) { impresora = service; }
-        @Override protected void onDisconnected() { impresora = null; }
+    private void conectarImpresora() { Impresora.conectar(this); }
+
+    /** Sin internet: muestra un aviso propio y reintenta sola cada 5 s. */
+    private final Runnable reintentar = new Runnable() {
+        @Override public void run() { if (sinRed) web.loadUrl(INICIO); }
     };
-
-    private void conectarImpresora() {
-        try { InnerPrinterManager.getInstance().bindService(this, alConectar); } catch (Exception ignored) { }
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -67,13 +63,36 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); }
+
+            @SuppressWarnings("deprecation")
+            @Override public void onReceivedError(WebView v, int codigo, String desc, String url) {
+                sinRed = true;
+                v.loadDataWithBaseURL(null, "<html><body style='font-family:sans-serif;text-align:center;padding:40px 20px;color:#333'>"
+                        + "<h2 style='color:#7A1F2B'>Sin conexión</h2><p>Buonos Cocina está esperando internet.<br>Se conecta sola en unos segundos.</p>"
+                        + "<p style='color:#999;font-size:13px'>" + desc + "</p></body></html>", "text/html", "UTF-8", null);
+                ui.removeCallbacks(reintentar);
+                ui.postDelayed(reintentar, 5000);
+            }
+
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
+                if (url != null && url.startsWith("https://")) sinRed = false;
+            }
         });
         if (savedInstanceState != null) web.restoreState(savedInstanceState); else web.loadUrl(INICIO);
     }
 
     /** Lo que la página puede pedirle al equipo. */
     class Puente {
-        @JavascriptInterface public String version() { return "2"; }
+        @JavascriptInterface public String version() { return "3"; }
+
+        /** Diagnóstico para ⚙️: impresora, conexión con Operaciones y último error. */
+        @JavascriptInterface public String estado() {
+            return "Impresora: " + Diag.impresora
+                    + "\nSegundo plano: " + (CocinaService.activo ? "activo" : "apagado") + (CocinaService.configurado(MainActivity.this) ? "" : " (sin clave)")
+                    + "\nÚltima consulta: " + Diag.hace(Diag.ultimaConsulta) + (Diag.ultimoCodigo > 0 ? " (" + Diag.ultimoCodigo + ")" : "")
+                    + "\nÚltima impresión: " + Diag.hace(Diag.ultimaImpresion)
+                    + (Diag.ultimoError.length() > 0 ? "\nÚltimo error: " + Diag.ultimoError : "");
+        }
 
         /** La página (con la sesión de cocina) entrega la clave del equipo: arranca el segundo plano. */
         @JavascriptInterface public void guardarClave(String clave, String url) {
@@ -92,21 +111,14 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public boolean hayImpresora() {
-            if (impresora == null) conectarImpresora();
-            return impresora != null;
+            conectarImpresora();
+            return Impresora.lista();
         }
 
         /** Imprime bytes ESC/POS (en base64) en la impresora interna. Devuelve false si no hay impresora. */
         @JavascriptInterface public boolean imprimir(String base64) {
-            SunmiPrinterService p = impresora;
-            if (p == null) { conectarImpresora(); return false; }
-            try {
-                byte[] datos = Base64.decode(base64, Base64.DEFAULT);
-                p.sendRAWData(datos, null);
-                return true;
-            } catch (Exception e) {
-                return false;
-            }
+            try { return Impresora.imprimir(MainActivity.this, Base64.decode(base64, Base64.DEFAULT)); }
+            catch (Exception e) { Diag.ultimoError = "ticket inválido: " + e.getMessage(); return false; }
         }
     }
 
@@ -117,7 +129,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        try { InnerPrinterManager.getInstance().unBindService(this, alConectar); } catch (Exception ignored) { }
+        ui.removeCallbacks(reintentar);
         super.onDestroy();
     }
 }

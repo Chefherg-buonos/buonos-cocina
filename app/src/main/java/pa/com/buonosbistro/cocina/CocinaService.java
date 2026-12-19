@@ -17,9 +17,6 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.PowerManager;
 
-import com.sunmi.peripheral.printer.InnerPrinterCallback;
-import com.sunmi.peripheral.printer.InnerPrinterManager;
-import com.sunmi.peripheral.printer.SunmiPrinterService;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -46,12 +43,6 @@ public class CocinaService extends Service {
     private Handler h;
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
-    private volatile SunmiPrinterService impresora;
-
-    private final InnerPrinterCallback alConectar = new InnerPrinterCallback() {
-        @Override protected void onConnected(SunmiPrinterService service) { impresora = service; }
-        @Override protected void onDisconnected() { impresora = null; }
-    };
 
     static void iniciar(Context c) {
         Intent i = new Intent(c, CocinaService.class);
@@ -64,7 +55,7 @@ public class CocinaService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        try { InnerPrinterManager.getInstance().bindService(this, alConectar); } catch (Exception ignored) { }
+        Impresora.conectar(this);
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "buonos:cocina");
         wake.setReferenceCounted(false);
@@ -106,13 +97,14 @@ public class CocinaService extends Service {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
         String clave = p.getString("clave", ""), base = p.getString("url", "");
         if (clave.length() < 32 || !base.startsWith("https://")) return;
-        if (impresora == null) { try { InnerPrinterManager.getInstance().bindService(this, alConectar); } catch (Exception ignored) { } }
+        Impresora.conectar(this);
         String r = pedir(base + "pendiente", clave, "{}");
         if (r == null) return;
         ultimoOk = System.currentTimeMillis();
+        Diag.ultimaConsulta = ultimoOk;
         JSONArray coms = new JSONObject(r).optJSONArray("comandas");
         if (coms == null || coms.length() == 0) return;
-        if (impresora == null) return; // sin impresora no se marca nada: sale apenas vuelva
+        if (!Impresora.lista()) { Diag.ultimoError = "hay comandas pero la impresora no está conectada"; return; } // no se marca nada: sale apenas vuelva
         sonar();
         JSONArray hechos = new JSONArray();
         for (int i = 0; i < coms.length(); i++) {
@@ -129,11 +121,7 @@ public class CocinaService extends Service {
         }
     }
 
-    private boolean imprimir(byte[] datos) {
-        SunmiPrinterService s = impresora;
-        if (s == null) return false;
-        try { s.sendRAWData(datos, null); return true; } catch (Exception e) { return false; }
-    }
+    private boolean imprimir(byte[] datos) { return Impresora.imprimir(this, datos); }
 
     private void sonar() {
         try {
@@ -162,8 +150,9 @@ public class CocinaService extends Service {
             o.write(cuerpo.getBytes("UTF-8"));
             o.close();
             int cod = c.getResponseCode();
-            if (cod == 401 || cod == 403) { getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("clave").apply(); return null; }
-            if (cod != 200) return null;
+            Diag.ultimoCodigo = cod;
+            if (cod == 401 || cod == 403) { Diag.ultimoError = "la clave del equipo ya no sirve: vuelve a entrar con el usuario de cocina"; getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("clave").apply(); return null; }
+            if (cod != 200) { Diag.ultimoError = "el servidor respondió " + cod; return null; }
             InputStream in = c.getInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[4096];
@@ -172,6 +161,7 @@ public class CocinaService extends Service {
             in.close();
             return out.toString("UTF-8");
         } catch (Exception e) {
+            Diag.ultimoError = "sin conexión: " + e.getMessage();
             return null;
         } finally {
             if (c != null) c.disconnect();
@@ -180,7 +170,6 @@ public class CocinaService extends Service {
 
     @Override public void onDestroy() {
         activo = false;
-        try { InnerPrinterManager.getInstance().unBindService(this, alConectar); } catch (Exception ignored) { }
         if (wake != null && wake.isHeld()) wake.release();
         if (wifi != null && wifi.isHeld()) wifi.release();
         if (hilo != null) hilo.quitSafely();
