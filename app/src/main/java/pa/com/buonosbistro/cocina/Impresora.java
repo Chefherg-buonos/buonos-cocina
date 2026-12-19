@@ -33,7 +33,7 @@ class Impresora {
     static boolean lista() { return servicio != null; }
 
     private static final InnerResultCallback resultado = new InnerResultCallback() {
-        @Override public void onRunResult(boolean ok) throws RemoteException { if (!ok) Diag.ultimoError = "la impresora no aceptó el ticket"; }
+        @Override public void onRunResult(boolean ok) throws RemoteException { if (!ok) Diag.ultimoError = "la impresora no aceptó una orden"; }
         @Override public void onReturnString(String r) throws RemoteException { }
         @Override public void onRaiseException(int code, String msg) throws RemoteException { Diag.ultimoError = "impresora: " + msg + " (" + code + ")"; }
         @Override public void onPrintResult(int code, String msg) throws RemoteException { if (code != 0) Diag.ultimoError = "impresora: " + msg + " (" + code + ")"; }
@@ -44,8 +44,9 @@ class Impresora {
         SunmiPrinterService s = servicio;
         if (s == null) { conectar(c); Diag.ultimoError = "impresora no conectada todavía"; return false; }
         try {
-            s.sendRAWData(datos, resultado);
+            EscPosSunmi.imprimir(s, datos, resultado); // órdenes propias de Sunmi (los bytes crudos los rechaza)
             Diag.ultimaImpresion = System.currentTimeMillis();
+            Diag.ultimoError = "";
             return true;
         } catch (Exception e) {
             Diag.ultimoError = "al imprimir: " + e.getMessage();
