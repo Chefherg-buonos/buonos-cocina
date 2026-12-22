@@ -73,11 +73,32 @@ class Ticket {
         envuelto(pre + txt, sp.toString());
     }
 
+    /** Código QR en ESC/POS (GS ( k). El Sunmi lo imprime con su función propia de QR. */
+    Ticket qr(String data, int tam) {
+        byte[] d;
+        try { d = data.getBytes("UTF-8"); } catch (Exception e) { d = data.getBytes(); }
+        int n = d.length + 3;
+        raw(0x1D, 0x28, 0x6B, 4, 0, 0x31, 0x41, 0x32, 0x00);           // modelo 2
+        raw(0x1D, 0x28, 0x6B, 3, 0, 0x31, 0x43, tam);                  // tamaño del módulo
+        raw(0x1D, 0x28, 0x6B, 3, 0, 0x31, 0x45, 0x31);                 // corrección M
+        raw(0x1D, 0x28, 0x6B, n & 0xFF, (n >> 8) & 0xFF, 0x31, 0x50, 0x30);
+        b.write(d, 0, d.length);
+        raw(0x1D, 0x28, 0x6B, 3, 0, 0x31, 0x51, 0x30);                 // imprimir
+        return this;
+    }
+
     byte[] fin() { raw(0x1B, 0x64, 4); raw(0x1D, 0x56, 0x42, 0); return b.toByteArray(); }
 
     /** Arma una comanda desde el JSON de /bo/v1/cocina/pendiente. */
     static byte[] comanda(JSONObject k) {
         Ticket t = new Ticket();
+        String ret = k.optString("retiro_url", "");
+        if (ret.length() > 0 && !"null".equals(ret)) { // QR para el cadete, arriba; luego espacio y línea punteada
+            t.centro().neg(true).ln("PARA EL CADETE").neg(false);
+            t.qr(ret, 6).ln();
+            t.ln("Escanee para retirar el pedido").ln();
+            t.ln("- - - - - - - - - - - - - - - - ").ln();
+        }
         JSONArray items = k.optJSONArray("items");
         if (items == null) items = new JSONArray();
         boolean cambio = false;

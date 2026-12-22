@@ -28,6 +28,8 @@ class EscPosSunmi {
         StringBuilder txt = new StringBuilder();
         boolean cp1252 = false;
         float tam = 24f;
+        String qrDatos = null;
+        int qrTam = 6;
         s.printerInit(cb);
         int i = 0, n = d.length;
         while (i < n) {
@@ -53,6 +55,18 @@ class EscPosSunmi {
                     i += 3; continue;
                 }
                 if (c == 0x56) { i += (arg >= 65 ? 4 : 3); continue; } // corte: el V2 Pro no tiene cuchilla
+                if (c == 0x28 && arg == 0x6B && i + 7 < n) {     // GS ( k: código QR
+                    int len = (d[i + 3] & 0xFF) | ((d[i + 4] & 0xFF) << 8);
+                    int fn = d[i + 6] & 0xFF, ini = i + 7, fin = i + 5 + len;
+                    if (fn == 0x43 && ini < n) qrTam = Math.max(3, Math.min(10, d[ini] & 0xFF));
+                    if (fn == 0x50 && fin <= n) qrDatos = new String(d, ini + 1, Math.max(0, fin - ini - 1), "UTF-8");
+                    if (fn == 0x51 && qrDatos != null) {
+                        vaciar(s, txt, tam, cb);
+                        s.printQRCode(qrDatos, qrTam, 1, cb);
+                        s.lineWrap(1, cb);
+                    }
+                    i = Math.min(fin, n); continue;
+                }
                 if (c == 0x76 && arg == 0x30 && i + 7 < n) {     // imagen raster (logo, QR)
                     vaciar(s, txt, tam, cb);
                     int w = (d[i + 4] & 0xFF) | ((d[i + 5] & 0xFF) << 8);
