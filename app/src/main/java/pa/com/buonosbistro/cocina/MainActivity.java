@@ -55,6 +55,28 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new Puente(), "BuonosNativo");
+        // Que funcionen los avisos de la página (confirmar, escribir un motivo…): sin esto Android los ignora.
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override public boolean onJsAlert(WebView v, String url, String msg, final android.webkit.JsResult r) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setMessage(msg)
+                        .setPositiveButton("OK", (d, w) -> r.confirm()).setOnCancelListener(d -> r.confirm()).show();
+                return true;
+            }
+            @Override public boolean onJsConfirm(WebView v, String url, String msg, final android.webkit.JsResult r) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setMessage(msg)
+                        .setPositiveButton("Sí", (d, w) -> r.confirm()).setNegativeButton("No", (d, w) -> r.cancel())
+                        .setOnCancelListener(d -> r.cancel()).show();
+                return true;
+            }
+            @Override public boolean onJsPrompt(WebView v, String url, String msg, String def, final android.webkit.JsPromptResult r) {
+                final android.widget.EditText campo = new android.widget.EditText(MainActivity.this);
+                campo.setText(def == null ? "" : def);
+                new android.app.AlertDialog.Builder(MainActivity.this).setMessage(msg).setView(campo)
+                        .setPositiveButton("Aceptar", (d, w) -> r.confirm(campo.getText().toString())).setNegativeButton("Cancelar", (d, w) -> r.cancel())
+                        .setOnCancelListener(d -> r.cancel()).show();
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
