@@ -105,6 +105,7 @@ public class CocinaService extends Service {
         JSONArray coms = resp.optJSONArray("comandas");
         imprimirRecibos(base, clave, resp.optJSONArray("recibos"));
         imprimirWeb(base, clave, resp.optJSONArray("web"));
+        try { anuncios(resp.optJSONArray("anuncios")); } catch (Exception ignored) { }
         try { alertas(resp.optJSONArray("abiertas"), resp.optJSONObject("alertas")); } catch (Exception ignored) { }
         if (coms == null || coms.length() == 0) return;
         if (!Impresora.lista()) { Diag.ultimoError = "hay comandas pero la impresora no está conectada"; return; } // no se marca nada: sale apenas vuelva
@@ -125,6 +126,19 @@ public class CocinaService extends Service {
     }
 
     private boolean imprimir(byte[] datos) { return Impresora.imprimir(this, datos); }
+
+    /** Pedidos programados que entran a cocina: tono y voz, una sola vez cada uno. */
+    private final java.util.HashSet<String> dichos = new java.util.HashSet<String>();
+    private void anuncios(JSONArray l) {
+        if (l == null) return;
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject a = l.optJSONObject(i);
+            if (a == null || !dichos.add(a.optString("id"))) continue;
+            Sonido.sonar(this, "campana", "");
+            Sonido.decirTexto(this, a.optString("texto"));
+        }
+        if (dichos.size() > 200) dichos.clear();
+    }
 
     /* ---------- Alertas de tiempo: tono, voz y alarma a medida que pasan los minutos ---------- */
     private final java.util.HashMap<String, int[]> etapas = new java.util.HashMap<String, int[]>(); // clave -> {etapa, min del último aviso}

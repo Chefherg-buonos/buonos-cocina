@@ -107,6 +107,8 @@ class Ticket {
         if (titulo.startsWith("LLEVAR: ")) { sub = titulo.substring(8); titulo = "PARA LLEVAR"; }
         String enc = k.optString("encabezado", "");
         t.centro().neg(true).grande().ln(cambio ? "** CAMBIO **" : k.optBoolean("adicional") ? "ADICIONAL" : enc.length() > 0 ? enc : "COMANDA");
+        String prog = k.optString("programado", "");
+        if (prog.length() > 0 && !"null".equals(prog)) t.normal().neg(true).ln(prog.toUpperCase()).grande(); // PARA LLEVAR - 8:30 PM
         t.ln(titulo.length() > 16 ? titulo.substring(0, 16) : titulo).normal();
         if (sub.length() > 0) t.ln(sub);
         t.neg(false).izq().linea('-');
@@ -123,10 +125,15 @@ class Ticket {
         }
         t.linea('=');
         double total = 0;
+        boolean hayPrim = false, hayResto = false;
+        for (int i = 0; i < items.length(); i++) { if (items.optJSONObject(i).optBoolean("primero")) hayPrim = true; else hayResto = true; }
+        hayPrim = hayPrim && hayResto; // solo se separa si hay de los dos
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.optJSONObject(i);
             double cant = it.optDouble("cant", 1);
             total += cant;
+            if (hayPrim && i == 0 && it.optBoolean("primero")) t.centro().neg(true).ln("*** SALE PRIMERO ***").neg(false).izq();
+            if (hayPrim && i > 0 && !it.optBoolean("primero") && items.optJSONObject(i - 1).optBoolean("primero")) t.centro().neg(true).ln("--- DESPUES ---").neg(false).izq();
             String c = cant == Math.floor(cant) ? String.valueOf((long) cant) : String.valueOf(cant);
             if (it.optInt("cambio") == 1) t.neg(true).ln(">> CAMBIO: YA ESTABA EN COCINA").neg(false);
             t.neg(true).alto(); t.envuelto(c + " x " + it.optString("nombre"), "    "); t.normal().neg(false);
