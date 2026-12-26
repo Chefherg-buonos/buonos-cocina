@@ -43,6 +43,7 @@ class Impresora {
     static boolean imprimir(Context c, byte[] datos) {
         SunmiPrinterService s = servicio;
         if (s == null) { conectar(c); Diag.ultimoError = "impresora no conectada todavía"; return false; }
+        EscPosSunmi.cargarMarca(c);
         try {
             EscPosSunmi.imprimir(s, datos, resultado); // órdenes propias de Sunmi (los bytes crudos los rechaza)
             Diag.ultimaImpresion = System.currentTimeMillis();

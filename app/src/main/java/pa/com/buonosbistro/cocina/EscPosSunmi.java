@@ -1,6 +1,21 @@
 package pa.com.buonosbistro.cocina;
 
+import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 import com.sunmi.peripheral.printer.InnerResultCallback;
 import com.sunmi.peripheral.printer.SunmiPrinterService;
@@ -11,6 +26,50 @@ import com.sunmi.peripheral.printer.SunmiPrinterService;
  * los bytes crudos (sendRAWData), pero aceptan siempre sus órdenes propias.
  */
 class EscPosSunmi {
+
+    /** La «B» de Buonos (con la llama) para el centro de los QR. El de la DGI va sin ella. */
+    private static volatile Bitmap marca;
+
+    static void cargarMarca(Context c) {
+        if (marca != null || c == null) return;
+        try { marca = BitmapFactory.decodeResource(c.getResources(), R.drawable.b_qr); } catch (Throwable ignored) { }
+    }
+
+    /** QR como imagen con la B en el centro (corrección H: se lee aunque la B tape el centro). null si no se pudo. */
+    static Bitmap qrConMarca(String texto, int modulo) {
+        try {
+            Map<EncodeHintType, Object> h = new EnumMap<>(EncodeHintType.class);
+            h.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.H);
+            h.put(EncodeHintType.MARGIN, 1);
+            h.put(EncodeHintType.CHARACTER_SET, "UTF-8");
+            BitMatrix m0 = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, 0, 0, h); // 1 punto por módulo
+            int n = m0.getWidth();
+            int s = Math.max(3, Math.min(modulo, 360 / n));                               // cabe en el papel de 58 mm
+            int lado = n * s;
+            Bitmap b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(b);
+            cv.drawColor(Color.WHITE);
+            Paint negro = new Paint(); negro.setColor(Color.BLACK);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    if (m0.get(x, y)) cv.drawRect(x * s, y * s, (x + 1) * s, (y + 1) * s, negro);
+            int caja = Math.round((n - 2) * 0.25f) * s, x0 = (lado - caja) / 2;
+            Paint blanco = new Paint(Paint.ANTI_ALIAS_FLAG); blanco.setColor(Color.WHITE);
+            cv.drawRoundRect(new RectF(x0 - s, x0 - s, x0 + caja + s, x0 + caja + s), caja * 0.18f, caja * 0.18f, blanco);
+            Bitmap mk = marca;
+            if (mk != null) {
+                float bh = caja * 0.94f, bw = bh * mk.getWidth() / mk.getHeight();
+                cv.drawBitmap(mk, null, new RectF((lado - bw) / 2f, (lado - bh) / 2f, (lado + bw) / 2f, (lado + bh) / 2f), new Paint(Paint.FILTER_BITMAP_FLAG));
+            } else {
+                Paint t = new Paint(Paint.ANTI_ALIAS_FLAG); t.setColor(Color.BLACK); t.setFakeBoldText(true);
+                t.setTextAlign(Paint.Align.CENTER); t.setTextSize(caja * 0.85f);
+                cv.drawText("B", lado / 2f, lado / 2f + caja * 0.3f, t);
+            }
+            return b;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
 
     // PC850 (bytes 0x80-0xFF) -> Unicode, solo lo que usamos en los tickets
     private static char desde850(int b) {
@@ -62,7 +121,9 @@ class EscPosSunmi {
                     if (fn == 0x50 && fin <= n) qrDatos = new String(d, ini + 1, Math.max(0, fin - ini - 1), "UTF-8");
                     if (fn == 0x51 && qrDatos != null) {
                         vaciar(s, txt, tam, cb);
-                        s.printQRCode(qrDatos, qrTam, 1, cb);
+                        // QR de la DGI: formato oficial, sin B. Los demás (cadete, Comunidad…) con la B de Buonos.
+                        Bitmap qb = qrDatos.toLowerCase().contains("dgi") ? null : qrConMarca(qrDatos, qrTam);
+                        if (qb != null) s.printBitmap(qb, cb); else s.printQRCode(qrDatos, qrTam, 1, cb);
                         s.lineWrap(1, cb);
                     }
                     i = Math.min(fin, n); continue;

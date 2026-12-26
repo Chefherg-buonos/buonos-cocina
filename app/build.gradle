@@ -44,4 +44,6 @@ android {
 dependencies {
     // Servicio oficial de la impresora interna de Sunmi (V2 Pro, V2s, T2…)
     implementation 'com.sunmi:printerlibrary:1.0.21'
+    // Códigos QR propios (para poner la B de Buonos en el centro)
+    implementation 'com.google.zxing:core:3.5.3'
 }
