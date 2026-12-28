@@ -10,6 +10,8 @@ import org.json.JSONObject;
 class Ticket {
     private final ByteArrayOutputStream b = new ByteArrayOutputStream();
     private final int ancho = 32;
+    /** Letras por línea con letra alta en el Sunmi (la agranda también a lo ancho). */
+    static final int ALTO = 21;
 
     Ticket() { raw(0x1B, 0x40); raw(0x1B, 0x74, 2); }
 
@@ -58,10 +60,13 @@ class Ticket {
         return ln(s.append(z).toString());
     }
 
-    Ticket envuelto(String t, String sangria) {
+    Ticket envuelto(String t, String sangria) { return envuelto(t, sangria, ancho); }
+
+    /** Envuelve por palabras a un ancho dado (con letra grande caben menos letras por línea). */
+    Ticket envuelto(String t, String sangria, int max) {
         String l = sangria;
         for (String w : t.split(" ")) {
-            if ((l + w).length() > ancho && l.trim().length() > 0) { ln(l); l = sangria; }
+            if ((l + w).length() > max && l.trim().length() > 0) { ln(l); l = sangria; }
             l += w + " ";
         }
         if (l.trim().length() > 0) ln(l.replaceAll("\\s+$", ""));
@@ -116,7 +121,13 @@ class Ticket {
         while (cuenta.length() < 4) cuenta = "0" + cuenta;
         String ref = k.optString("ref", "");
         t.dos(ref.length() > 0 ? ref : "Cuenta #" + cuenta, k.optString("hora"));
-        if (k.optString("zona").length() > 0) t.ln("Zona: " + k.optString("zona"));
+        String pref = k.optString("ped_ref", "");
+        if (pref.length() > 0 && !"null".equals(pref)) {
+            // PedidosYa / Uber: la zona sola y el número de pedido en grande (se busca rápido en la app de la plataforma).
+            t.ln("Zona: " + k.optString("zona_base", k.optString("zona")));
+            t.centro().neg(true).grande().ln("PEDIDO #" + pref).normal().neg(false).izq();
+        } else if (k.optString("zona").length() > 0) t.ln("Zona: " + k.optString("zona"));
+        if (k.optBoolean("retira")) t.centro().neg(true).grande().ln("RETIRO").ln("PERSONAL").normal().neg(false).izq();
         if (k.optString("mesero").length() > 0) t.ln("Mesero: " + k.optString("mesero"));
         JSONArray datos = k.optJSONArray("datos"); // pedidos web: cliente, entrega, teléfono, pago…
         if (datos != null && datos.length() > 0) {
@@ -132,21 +143,27 @@ class Ticket {
             JSONObject it = items.optJSONObject(i);
             double cant = it.optDouble("cant", 1);
             total += cant;
-            if (hayPrim && i == 0 && it.optBoolean("primero")) t.centro().neg(true).ln("*** SALE PRIMERO ***").neg(false).izq();
-            if (hayPrim && i > 0 && !it.optBoolean("primero") && items.optJSONObject(i - 1).optBoolean("primero")) t.centro().neg(true).ln("--- DESPUES ---").neg(false).izq();
+            if (hayPrim && i == 0 && it.optBoolean("primero")) t.centro().neg(true).grande().ln("SALE PRIMERO").normal().neg(false).izq();
+            if (hayPrim && i > 0 && !it.optBoolean("primero") && items.optJSONObject(i - 1).optBoolean("primero")) t.centro().neg(true).grande().ln("DESPUES").normal().neg(false).izq();
             String c = cant == Math.floor(cant) ? String.valueOf((long) cant) : String.valueOf(cant);
             if (it.optInt("cambio") == 1) t.neg(true).ln(">> CAMBIO: YA ESTABA EN COCINA").neg(false);
-            t.neg(true).alto(); t.envuelto(c + " x " + it.optString("nombre"), "    "); t.normal().neg(false);
+            // Con letra alta el Sunmi agranda también el ancho: caben ~21 letras por línea (se corta por palabras, no a la mitad).
+            t.neg(true).alto(); t.envuelto(c + " x " + it.optString("nombre"), "  ", ALTO); t.normal().neg(false);
+            // Adicionales, tamaños y extras: en negrita y grande para que no se pasen por alto.
             JSONArray ops = it.optJSONArray("opciones");
-            if (ops != null) for (int j = 0; j < ops.length(); j++) {
-                String o = ops.optString(j);
-                int p = o.indexOf(':');
-                String v = p > 0 ? o.substring(p + 1).trim() : o;
-                if (p > 0 && v.contains(",")) { for (String x : v.split("\\s*,\\s*")) t.sangrar(x, "   - "); }
-                else t.sangrar(v, "   - ");
+            if (ops != null) {
+                t.neg(true).alto();
+                for (int j = 0; j < ops.length(); j++) {
+                    String o = ops.optString(j);
+                    int p = o.indexOf(':');
+                    String v = p > 0 ? o.substring(p + 1).trim() : o;
+                    if (p > 0 && v.contains(",")) { for (String x : v.split("\\s*,\\s*")) t.envuelto("+ " + x, "   ", ALTO); }
+                    else t.envuelto("+ " + v, "   ", ALTO);
+                }
+                t.normal().neg(false);
             }
             String nota = it.optString("nota", "");
-            if (nota.length() > 0 && !"null".equals(nota)) { t.neg(true); t.sangrar(nota.toUpperCase(), "   >> "); t.neg(false); }
+            if (nota.length() > 0 && !"null".equals(nota)) { t.neg(true).alto(); t.envuelto(">> " + nota.toUpperCase(), "   ", ALTO); t.normal().neg(false); }
             t.linea(i == items.length() - 1 ? '=' : '-');
         }
         String ng = k.optString("nota_general", "");
