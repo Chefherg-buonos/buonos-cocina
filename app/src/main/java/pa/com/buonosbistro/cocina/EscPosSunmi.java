@@ -35,6 +35,31 @@ class EscPosSunmi {
         try { marca = BitmapFactory.decodeResource(c.getResources(), R.drawable.b_qr); } catch (Throwable ignored) { }
     }
 
+    /** Enlaces de cadetes: solo MAYÚSCULAS, números y : / . - (modo alfanumérico del QR). */
+    static boolean esRapido(String t) { return t != null && t.matches("[0-9A-Z $%*+\\-./:]+"); }
+
+    /** QR sin la B: corrección M, margen de 4 módulos y lo más grande que quepa en el papel (58 mm). */
+    static Bitmap qrSimple(String texto) {
+        try {
+            Map<EncodeHintType, Object> h = new EnumMap<>(EncodeHintType.class);
+            h.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+            h.put(EncodeHintType.MARGIN, 4);
+            BitMatrix m0 = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, 0, 0, h); // 1 punto por módulo
+            int n = m0.getWidth();
+            int s = Math.max(3, 376 / n), lado = n * s;
+            Bitmap b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(b);
+            cv.drawColor(Color.WHITE);
+            Paint negro = new Paint(); negro.setColor(Color.BLACK);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    if (m0.get(x, y)) cv.drawRect(x * s, y * s, (x + 1) * s, (y + 1) * s, negro);
+            return b;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
     /** QR como imagen con la B en el centro (corrección H: se lee aunque la B tape el centro). null si no se pudo. */
     static Bitmap qrConMarca(String texto, int modulo) {
         try {
@@ -121,8 +146,9 @@ class EscPosSunmi {
                     if (fn == 0x50 && fin <= n) qrDatos = new String(d, ini + 1, Math.max(0, fin - ini - 1), "UTF-8");
                     if (fn == 0x51 && qrDatos != null) {
                         vaciar(s, txt, tam, cb);
-                        // QR de la DGI: formato oficial, sin B. Los demás (cadete, Comunidad…) con la B de Buonos.
-                        Bitmap qb = qrDatos.toLowerCase().contains("dgi") ? null : qrConMarca(qrDatos, qrTam);
+                        // QR de la DGI: formato oficial, sin B. Cadetes (enlace corto en MAYÚSCULAS): QR simple, grande y rápido de leer.
+                        // Los demás (Comunidad…) con la B de Buonos.
+                        Bitmap qb = qrDatos.toLowerCase().contains("dgi") ? null : esRapido(qrDatos) ? qrSimple(qrDatos) : qrConMarca(qrDatos, qrTam);
                         if (qb != null) s.printBitmap(qb, cb); else s.printQRCode(qrDatos, qrTam, 1, cb);
                         s.lineWrap(1, cb);
                     }
