@@ -36,7 +36,7 @@ class EscPosSunmi {
     }
 
     /** Enlaces de cadetes: solo MAYÚSCULAS, números y : / . - (modo alfanumérico del QR). */
-    static boolean esRapido(String t) { return t != null && t.matches("[0-9A-Z $%*+\\-./:]+"); }
+    static boolean esRapido(String t) { return t != null && t.matches("(https://)?[0-9A-Z $%*+\\-./:]+"); }
 
     /** QR sin la B: corrección M, margen de 4 módulos y lo más grande que quepa en el papel (58 mm). */
     static Bitmap qrSimple(String texto) {
@@ -44,6 +44,7 @@ class EscPosSunmi {
             Map<EncodeHintType, Object> h = new EnumMap<>(EncodeHintType.class);
             h.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
             h.put(EncodeHintType.MARGIN, 4);
+            h.put(EncodeHintType.QR_COMPACT, Boolean.TRUE); // «https://» en texto y el resto alfanumérico: QR más pequeño
             BitMatrix m0 = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, 0, 0, h); // 1 punto por módulo
             int n = m0.getWidth();
             int s = Math.max(3, 376 / n), lado = n * s;
@@ -146,6 +147,7 @@ class EscPosSunmi {
                     if (fn == 0x50 && fin <= n) qrDatos = new String(d, ini + 1, Math.max(0, fin - ini - 1), "UTF-8");
                     if (fn == 0x51 && qrDatos != null) {
                         vaciar(s, txt, tam, cb);
+                        if (qrDatos.startsWith("HTTPS://")) qrDatos = "https://" + qrDatos.substring(8); // algunos lectores no reconocen «HTTPS://»
                         // QR de la DGI: formato oficial, sin B. Cadetes (enlace corto en MAYÚSCULAS): QR simple, grande y rápido de leer.
                         // Los demás (Comunidad…) con la B de Buonos.
                         Bitmap qb = qrDatos.toLowerCase().contains("dgi") ? null : esRapido(qrDatos) ? qrSimple(qrDatos) : qrConMarca(qrDatos, qrTam);
