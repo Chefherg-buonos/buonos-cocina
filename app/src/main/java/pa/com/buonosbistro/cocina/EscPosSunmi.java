@@ -69,7 +69,7 @@ class EscPosSunmi {
                         vaciar(s, txt, tam, cb);
                         if (qrDatos.startsWith("HTTPS://")) qrDatos = "https://" + qrDatos.substring(8); // algunos lectores no reconocen «HTTPS://»
                         // Todos los QR los dibuja la propia impresora (printQRCode): rápido y sin gastar memoria del Sunmi.
-                        s.printQRCode(qrDatos, esRapido(qrDatos) ? 8 : qrTam, 1, cb);
+                        s.printQRCode(qrDatos, Math.min(qrTam, 6), 1, cb); // tamaño moderado: menos negro, menos consumo
                         s.lineWrap(1, cb);
                     }
                     i = Math.min(fin, n); continue;
@@ -80,7 +80,7 @@ class EscPosSunmi {
                     int h = (d[i + 6] & 0xFF) | ((d[i + 7] & 0xFF) << 8);
                     int ini = i + 8, fin = ini + w * h;
                     if (w > 0 && h > 0 && fin <= n) {
-                        Bitmap bmp = Bitmap.createBitmap(w * 8, h, Bitmap.Config.RGB_565); // la mitad de memoria que ARGB
+                        Bitmap bmp = Bitmap.createBitmap(w * 8, h, Bitmap.Config.ARGB_8888);
                         int[] px = new int[w * 8 * h];
                         for (int y = 0; y < h; y++)
                             for (int x = 0; x < w * 8; x++)
