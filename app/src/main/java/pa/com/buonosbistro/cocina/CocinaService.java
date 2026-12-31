@@ -97,17 +97,32 @@ public class CocinaService extends Service {
         if (clave.length() < 32 || !base.startsWith("https://")) return;
         Impresora.conectar(this);
         String cats = p.getString("cats", "[]");
-        String r = pedir(base + "pendiente", clave, "{\"cats\":" + (cats.startsWith("[") ? cats : "[]") + "}");
+        // Impresora en «Ninguna»: solo se mira y suena; no se reclama nada, así imprime la tablet de caja.
+        boolean soloVer = "ninguna".equals(ImpresoraBT.modo(this));
+        String r = pedir(base + "pendiente", clave, "{\"cats\":" + (cats.startsWith("[") ? cats : "[]") + (soloVer ? ",\"solo_ver\":true" : "") + "}");
         if (r == null) return;
         ultimoOk = System.currentTimeMillis();
         Diag.ultimaConsulta = ultimoOk;
         JSONObject resp = new JSONObject(r);
         JSONArray coms = resp.optJSONArray("comandas");
-        imprimirRecibos(base, clave, resp.optJSONArray("recibos"));
-        imprimirWeb(base, clave, resp.optJSONArray("web"));
+        if (!soloVer) {
+            imprimirRecibos(base, clave, resp.optJSONArray("recibos"));
+            imprimirWeb(base, clave, resp.optJSONArray("web"));
+        }
         try { anuncios(resp.optJSONArray("anuncios")); } catch (Exception ignored) { }
         try { alertas(resp.optJSONArray("abiertas"), resp.optJSONObject("alertas")); } catch (Exception ignored) { }
         if (coms == null || coms.length() == 0) return;
+        if (soloVer) { // suena solo por las comandas nuevas; no imprime ni las marca
+            boolean nueva = false;
+            for (int i = 0; i < coms.length(); i++) {
+                JSONArray its = coms.getJSONObject(i).optJSONArray("items");
+                if (its != null) for (int j = 0; j < its.length(); j++) if (vistas.add(its.getJSONObject(j).optInt("id"))) nueva = true;
+            }
+            if (vistas.size() > 2000) vistas.clear();
+            if (nueva) sonar();
+            Diag.impresora = "apagada: imprime la tablet de caja";
+            return;
+        }
         if (!Impresora.lista()) { Diag.ultimoError = "hay comandas pero la impresora no está conectada"; return; } // no se marca nada: sale apenas vuelva
         sonar();
         JSONArray hechos = new JSONArray();
@@ -125,6 +140,7 @@ public class CocinaService extends Service {
         }
     }
 
+    private final java.util.HashSet<Integer> vistas = new java.util.HashSet<Integer>();
     private boolean imprimir(byte[] datos) { return Impresora.imprimir(this, datos); }
 
     /** Pedidos programados que entran a cocina: tono y voz, una sola vez cada uno. */
