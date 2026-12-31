@@ -69,7 +69,7 @@ class EscPosSunmi {
                         vaciar(s, txt, tam, cb);
                         if (qrDatos.startsWith("HTTPS://")) qrDatos = "https://" + qrDatos.substring(8); // algunos lectores no reconocen «HTTPS://»
                         // Todos los QR los dibuja la propia impresora (printQRCode): rápido y sin gastar memoria del Sunmi.
-                        s.printQRCode(qrDatos, Math.min(qrTam, 6), 1, cb); // tamaño moderado: menos negro, menos consumo
+                        s.printQRCode(qrDatos, Math.min(qrTam, 4), 1, cb); // tamaño moderado: menos negro, menos consumo
                         s.lineWrap(1, cb);
                     }
                     i = Math.min(fin, n); continue;
