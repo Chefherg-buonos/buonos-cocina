@@ -98,7 +98,8 @@ class Ticket {
     static byte[] comanda(JSONObject k) {
         Ticket t = new Ticket();
         String ret = k.optString("retiro_url", "");
-        if (ret.length() > 0 && !"null".equals(ret)) { // QR para el cadete, arriba; luego espacio y línea punteada
+        boolean sinQr = Impresora.app() != null && !"bt".equals(ImpresoraBT.modo(Impresora.app())); // en el Sunmi no: lo apagaba (batería)
+        if (!sinQr && ret.length() > 0 && !"null".equals(ret)) { // QR para el cadete, arriba; luego espacio y línea punteada
             t.centro().neg(true).ln("PARA EL CADETE").neg(false);
             t.qr(ret, 6).ln();
             t.ln("Escanee para retirar el pedido").ln();

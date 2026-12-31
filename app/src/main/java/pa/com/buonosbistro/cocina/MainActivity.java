@@ -46,7 +46,19 @@ public class MainActivity extends Activity {
         if (CocinaService.configurado(this)) CocinaService.iniciar(this);
 
         web = new WebView(this);
-        setContentView(web);
+        // Botón fijo 🖨️ (abajo a la izquierda): impresora interna, externa Bluetooth o ninguna, sin depender de la página.
+        android.widget.FrameLayout raiz = new android.widget.FrameLayout(this);
+        raiz.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        android.widget.Button bImp = new android.widget.Button(this);
+        bImp.setText("🖨️");
+        bImp.setTextSize(20);
+        bImp.setAlpha(0.75f);
+        bImp.setOnClickListener(v -> { if (config == null) config = new ConfigImpresora(MainActivity.this); config.abrir(); });
+        int dp = (int) getResources().getDisplayMetrics().density;
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(56 * dp, 56 * dp, android.view.Gravity.BOTTOM | android.view.Gravity.START);
+        lp.setMargins(8 * dp, 8 * dp, 8 * dp, 8 * dp);
+        raiz.addView(bImp, lp);
+        setContentView(raiz);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
