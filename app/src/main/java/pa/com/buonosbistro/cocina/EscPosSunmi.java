@@ -1,21 +1,8 @@
 package pa.com.buonosbistro.cocina;
 
-import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.RectF;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
-import java.util.EnumMap;
-import java.util.Map;
 
 import com.sunmi.peripheral.printer.InnerResultCallback;
 import com.sunmi.peripheral.printer.SunmiPrinterService;
@@ -27,75 +14,8 @@ import com.sunmi.peripheral.printer.SunmiPrinterService;
  */
 class EscPosSunmi {
 
-    /** La «B» de Buonos (con la llama) para el centro de los QR. El de la DGI va sin ella. */
-    private static volatile Bitmap marca;
-
-    static void cargarMarca(Context c) {
-        if (marca != null || c == null) return;
-        try { marca = BitmapFactory.decodeResource(c.getResources(), R.drawable.b_qr); } catch (Throwable ignored) { }
-    }
-
-    /** Enlaces de cadetes: solo MAYÚSCULAS, números y : / . - (modo alfanumérico del QR). */
+    /** Enlaces de cadetes: solo MAYÚSCULAS, números y : / . - (QR liviano, se imprime con módulos más grandes). */
     static boolean esRapido(String t) { return t != null && t.matches("(https://)?[0-9A-Z $%*+\\-./:]+"); }
-
-    /** QR sin la B: corrección M, margen de 4 módulos y lo más grande que quepa en el papel (58 mm). */
-    static Bitmap qrSimple(String texto) {
-        try {
-            Map<EncodeHintType, Object> h = new EnumMap<>(EncodeHintType.class);
-            h.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
-            h.put(EncodeHintType.MARGIN, 4);
-            h.put(EncodeHintType.QR_COMPACT, Boolean.TRUE); // «https://» en texto y el resto alfanumérico: QR más pequeño
-            BitMatrix m0 = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, 0, 0, h); // 1 punto por módulo
-            int n = m0.getWidth();
-            int s = Math.max(3, Math.min(8, 300 / n)), lado = n * s; // máx. ~300 puntos: más negro de golpe hace que el Sunmi se apague (pico de corriente)
-            Bitmap b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
-            Canvas cv = new Canvas(b);
-            cv.drawColor(Color.WHITE);
-            Paint negro = new Paint(); negro.setColor(Color.BLACK);
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                    if (m0.get(x, y)) cv.drawRect(x * s, y * s, (x + 1) * s, (y + 1) * s, negro);
-            return b;
-        } catch (Throwable e) {
-            return null;
-        }
-    }
-
-    /** QR como imagen con la B en el centro (corrección H: se lee aunque la B tape el centro). null si no se pudo. */
-    static Bitmap qrConMarca(String texto, int modulo) {
-        try {
-            Map<EncodeHintType, Object> h = new EnumMap<>(EncodeHintType.class);
-            h.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.H);
-            h.put(EncodeHintType.MARGIN, 1);
-            h.put(EncodeHintType.CHARACTER_SET, "UTF-8");
-            BitMatrix m0 = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, 0, 0, h); // 1 punto por módulo
-            int n = m0.getWidth();
-            int s = Math.max(3, Math.min(modulo, 360 / n));                               // cabe en el papel de 58 mm
-            int lado = n * s;
-            Bitmap b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
-            Canvas cv = new Canvas(b);
-            cv.drawColor(Color.WHITE);
-            Paint negro = new Paint(); negro.setColor(Color.BLACK);
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                    if (m0.get(x, y)) cv.drawRect(x * s, y * s, (x + 1) * s, (y + 1) * s, negro);
-            int caja = Math.round((n - 2) * 0.25f) * s, x0 = (lado - caja) / 2;
-            Paint blanco = new Paint(Paint.ANTI_ALIAS_FLAG); blanco.setColor(Color.WHITE);
-            cv.drawRoundRect(new RectF(x0 - s, x0 - s, x0 + caja + s, x0 + caja + s), caja * 0.18f, caja * 0.18f, blanco);
-            Bitmap mk = marca;
-            if (mk != null) {
-                float bh = caja * 0.94f, bw = bh * mk.getWidth() / mk.getHeight();
-                cv.drawBitmap(mk, null, new RectF((lado - bw) / 2f, (lado - bh) / 2f, (lado + bw) / 2f, (lado + bh) / 2f), new Paint(Paint.FILTER_BITMAP_FLAG));
-            } else {
-                Paint t = new Paint(Paint.ANTI_ALIAS_FLAG); t.setColor(Color.BLACK); t.setFakeBoldText(true);
-                t.setTextAlign(Paint.Align.CENTER); t.setTextSize(caja * 0.85f);
-                cv.drawText("B", lado / 2f, lado / 2f + caja * 0.3f, t);
-            }
-            return b;
-        } catch (Throwable e) {
-            return null;
-        }
-    }
 
     // PC850 (bytes 0x80-0xFF) -> Unicode, solo lo que usamos en los tickets
     private static char desde850(int b) {
@@ -148,10 +68,8 @@ class EscPosSunmi {
                     if (fn == 0x51 && qrDatos != null) {
                         vaciar(s, txt, tam, cb);
                         if (qrDatos.startsWith("HTTPS://")) qrDatos = "https://" + qrDatos.substring(8); // algunos lectores no reconocen «HTTPS://»
-                        // QR de la DGI: formato oficial, sin B. Cadetes (enlace corto en MAYÚSCULAS): QR simple, grande y rápido de leer.
-                        // Los demás (Comunidad…) con la B de Buonos.
-                        Bitmap qb = qrDatos.toLowerCase().contains("dgi") ? null : esRapido(qrDatos) ? qrSimple(qrDatos) : qrConMarca(qrDatos, qrTam);
-                        if (qb != null) s.printBitmap(qb, cb); else s.printQRCode(qrDatos, qrTam, 1, cb);
+                        // Todos los QR los dibuja la propia impresora (printQRCode): rápido y sin gastar memoria del Sunmi.
+                        s.printQRCode(qrDatos, esRapido(qrDatos) ? 8 : qrTam, 1, cb);
                         s.lineWrap(1, cb);
                     }
                     i = Math.min(fin, n); continue;
@@ -162,7 +80,7 @@ class EscPosSunmi {
                     int h = (d[i + 6] & 0xFF) | ((d[i + 7] & 0xFF) << 8);
                     int ini = i + 8, fin = ini + w * h;
                     if (w > 0 && h > 0 && fin <= n) {
-                        Bitmap bmp = Bitmap.createBitmap(w * 8, h, Bitmap.Config.ARGB_8888);
+                        Bitmap bmp = Bitmap.createBitmap(w * 8, h, Bitmap.Config.RGB_565); // la mitad de memoria que ARGB
                         int[] px = new int[w * 8 * h];
                         for (int y = 0; y < h; y++)
                             for (int x = 0; x < w * 8; x++)
