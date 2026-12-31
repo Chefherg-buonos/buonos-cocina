@@ -47,7 +47,7 @@ class EscPosSunmi {
             h.put(EncodeHintType.QR_COMPACT, Boolean.TRUE); // «https://» en texto y el resto alfanumérico: QR más pequeño
             BitMatrix m0 = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, 0, 0, h); // 1 punto por módulo
             int n = m0.getWidth();
-            int s = Math.max(3, 376 / n), lado = n * s;
+            int s = Math.max(3, Math.min(8, 300 / n)), lado = n * s; // máx. ~300 puntos: más negro de golpe hace que el Sunmi se apague (pico de corriente)
             Bitmap b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(b);
             cv.drawColor(Color.WHITE);
