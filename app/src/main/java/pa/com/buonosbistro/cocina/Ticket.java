@@ -9,9 +9,9 @@ import org.json.JSONObject;
 /** Comanda en ESC/POS (58 mm, 32 columnas, página de códigos PC850), igual a la que imprime Operaciones. */
 class Ticket {
     private final ByteArrayOutputStream b = new ByteArrayOutputStream();
-    private final int ancho = 32;
+    private final int ancho = Impresora.app() != null ? ImpresoraBT.columnas(Impresora.app()) : 32;
     /** Letras por línea con letra alta en el Sunmi (la agranda también a lo ancho). */
-    static final int ALTO = 21;
+    static int ALTO() { return Impresora.app() != null ? ImpresoraBT.columnasAlto(Impresora.app()) : 21; }
 
     Ticket() { raw(0x1B, 0x40); raw(0x1B, 0x74, 2); }
 
@@ -148,7 +148,7 @@ class Ticket {
             String c = cant == Math.floor(cant) ? String.valueOf((long) cant) : String.valueOf(cant);
             if (it.optInt("cambio") == 1) t.neg(true).ln(">> CAMBIO: YA ESTABA EN COCINA").neg(false);
             // Con letra alta el Sunmi agranda también el ancho: caben ~21 letras por línea (se corta por palabras, no a la mitad).
-            t.neg(true).alto(); t.envuelto(c + " x " + it.optString("nombre"), "  ", ALTO); t.normal().neg(false);
+            t.neg(true).alto(); t.envuelto(c + " x " + it.optString("nombre"), "  ", ALTO()); t.normal().neg(false);
             // Adicionales, tamaños y extras: en negrita y grande para que no se pasen por alto.
             JSONArray ops = it.optJSONArray("opciones");
             if (ops != null) {
@@ -157,13 +157,13 @@ class Ticket {
                     String o = ops.optString(j);
                     int p = o.indexOf(':');
                     String v = p > 0 ? o.substring(p + 1).trim() : o;
-                    if (p > 0 && v.contains(",")) { for (String x : v.split("\\s*,\\s*")) t.envuelto("+ " + x, "   ", ALTO); }
-                    else t.envuelto("+ " + v, "   ", ALTO);
+                    if (p > 0 && v.contains(",")) { for (String x : v.split("\\s*,\\s*")) t.envuelto("+ " + x, "   ", ALTO()); }
+                    else t.envuelto("+ " + v, "   ", ALTO());
                 }
                 t.normal().neg(false);
             }
             String nota = it.optString("nota", "");
-            if (nota.length() > 0 && !"null".equals(nota)) { t.neg(true).alto(); t.envuelto(">> " + nota.toUpperCase(), "   ", ALTO); t.normal().neg(false); }
+            if (nota.length() > 0 && !"null".equals(nota)) { t.neg(true).alto(); t.envuelto(">> " + nota.toUpperCase(), "   ", ALTO()); t.normal().neg(false); }
             t.linea(i == items.length() - 1 ? '=' : '-');
         }
         String ng = k.optString("nota_general", "");
@@ -172,6 +172,24 @@ class Ticket {
         t.centro().neg(true).ln(n + (n == 1 ? " articulo" : " articulos")).neg(false);
         String pie = k.optString("pie", "");
         if (pie.length() > 0) { t.neg(true).grande().ln(pie).normal().neg(false); }
+        return t.fin();
+    }
+
+    /** Prueba de la impresora externa: dos reglas para ver si el papel es de 58 o de 80 mm. */
+    static byte[] reglas(String nombre) {
+        Ticket t = new Ticket();
+        t.raw(0x1B, 0x40);
+        t.centro().neg(true).ln("PRUEBA DE IMPRESORA").neg(false).ln(nombre == null ? "" : nombre).ln();
+        t.raw(0x1B, 0x61, 0);
+        t.ln("Regla de 58 mm (32 letras):");
+        t.ln("1234567890123456789012345678901|");
+        t.ln();
+        t.ln("Regla de 80 mm (48 letras):");
+        t.ln("12345678901234567890123456789012345678901234567|");
+        t.ln();
+        t.ln("Si la de 80 salio en UNA sola");
+        t.ln("linea, el papel es de 80 mm.");
+        t.ln("Si se partio en dos, es de 58 mm.");
         return t.fin();
     }
 

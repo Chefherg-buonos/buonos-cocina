@@ -19,6 +19,8 @@ class Impresora {
     };
 
     static void conectar(Context c) {
+        if (app == null && c != null) app = c.getApplicationContext();
+        if (app != null && !"interna".equals(ImpresoraBT.modo(app))) return; // con externa o sin impresora no se usa la del Sunmi
         if (servicio != null || conectando) return;
         conectando = true;
         try {
@@ -30,7 +32,17 @@ class Impresora {
         }
     }
 
-    static boolean lista() { return servicio != null; }
+    private static Context app;
+    static Context app() { return app; }
+    /** ¿Hay por dónde imprimir? Con «ninguna» siempre sí (no imprime y no se atasca la cola). */
+    static boolean lista() {
+        if (app != null) {
+            String m = ImpresoraBT.modo(app);
+            if ("ninguna".equals(m)) return true;
+            if ("bt".equals(m)) return !ImpresoraBT.mac(app).isEmpty();
+        }
+        return servicio != null;
+    }
 
     private static final InnerResultCallback resultado = new InnerResultCallback() {
         @Override public void onRunResult(boolean ok) throws RemoteException { if (!ok) Diag.ultimoError = "la impresora no aceptó una orden"; }
@@ -41,6 +53,10 @@ class Impresora {
 
     /** Manda bytes ESC/POS. Devuelve false si no hay impresora o falló. */
     static boolean imprimir(Context c, byte[] datos) {
+        if (app == null) app = c.getApplicationContext();
+        String modo = ImpresoraBT.modo(c);
+        if ("ninguna".equals(modo)) { Diag.impresora = "apagada (solo pantalla)"; return true; } // se da por atendida: se ve en pantalla
+        if ("bt".equals(modo)) return ImpresoraBT.imprimir(c, datos);
         SunmiPrinterService s = servicio;
         if (s == null) { conectar(c); Diag.ultimoError = "impresora no conectada todavía"; return false; }
         try {

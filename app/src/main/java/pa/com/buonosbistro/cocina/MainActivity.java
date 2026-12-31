@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
     static final String INICIO = "https://" + HOST + "/?bo_app=1&ir=cocina";
 
     private WebView web;
+    private ConfigImpresora config;
     private final android.os.Handler ui = new android.os.Handler();
     private boolean sinRed = false;
 
@@ -105,7 +106,13 @@ public class MainActivity extends Activity {
 
     /** Lo que la página puede pedirle al equipo. */
     class Puente {
-        @JavascriptInterface public String version() { return "4"; }
+        @JavascriptInterface public String version() { return "5"; }
+
+        /** ⚙️ Impresora del equipo: interna, externa por Bluetooth o ninguna. */
+        @JavascriptInterface public void configImpresora() {
+            ui.post(() -> { if (config == null) config = new ConfigImpresora(MainActivity.this); config.abrir(); });
+        }
+        @JavascriptInterface public String impresora() { return ImpresoraBT.modo(MainActivity.this) + "|" + ImpresoraBT.nombre(MainActivity.this); }
 
         /** Dice un texto en voz alta con la voz del equipo. */
         @JavascriptInterface public void hablar(final String texto) {
@@ -114,7 +121,7 @@ public class MainActivity extends Activity {
 
         /** Diagnóstico para ⚙️: impresora, conexión con Operaciones y último error. */
         @JavascriptInterface public String estado() {
-            return "Impresora: " + Diag.impresora
+            return "Impresora: " + ImpresoraBT.modo(MainActivity.this) + " · " + Diag.impresora
                     + "\nSegundo plano: " + (CocinaService.activo ? "activo" : "apagado") + (CocinaService.configurado(MainActivity.this) ? "" : " (sin clave)")
                     + "\nÚltima consulta: " + Diag.hace(Diag.ultimaConsulta) + (Diag.ultimoCodigo > 0 ? " (" + Diag.ultimoCodigo + ")" : "")
                     + "\nÚltima impresión: " + Diag.hace(Diag.ultimaImpresion)
@@ -163,6 +170,16 @@ public class MainActivity extends Activity {
             try { return Impresora.imprimir(MainActivity.this, Base64.decode(base64, Base64.DEFAULT)); }
             catch (Exception e) { Diag.ultimoError = "ticket inválido: " + e.getMessage(); return false; }
         }
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req != ConfigImpresora.PERMISO) return;
+        for (int r : res) if (r != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            android.widget.Toast.makeText(this, "Sin ese permiso no puedo buscar impresoras Bluetooth.", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (config != null) config.buscar();
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
