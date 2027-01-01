@@ -44,9 +44,27 @@ class Sonido {
         return pcm;
     }
 
+    /** Volumen elegido con el botón 🔊 (10 a 100 %). Por defecto 60 %. */
+    static int volumen(Context c) {
+        return Math.max(10, Math.min(100, c.getSharedPreferences(CocinaService.PREFS, Context.MODE_PRIVATE).getInt("volumen", 60)));
+    }
+
+    static void guardarVolumen(Context c, int pct) {
+        c.getSharedPreferences(CocinaService.PREFS, Context.MODE_PRIVATE).edit().putInt("volumen", Math.max(10, Math.min(100, pct))).apply();
+        ponerVolumen(c);
+    }
+
+    static void ponerVolumen(Context c) {
+        try {
+            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+            am.setStreamVolume(AudioManager.STREAM_ALARM, Math.max(1, Math.round(max * volumen(c) / 100f)), 0);
+        } catch (Exception ignored) { }
+    }
+
     static void sonar(Context c, String tono, String propio) {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        try { am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0); } catch (Exception ignored) { }
+        ponerVolumen(c);
         if ("voz".equals(tono)) { hablar(c); return; }
         if ("propio".equals(tono) && propio != null && propio.startsWith("https://")) {
             try {
@@ -89,7 +107,7 @@ class Sonido {
     static void decirTexto(final Context c, final String texto) {
         if (texto == null || texto.trim().length() == 0) return;
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        try { am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0); } catch (Exception ignored) { }
+        ponerVolumen(c);
         if (voz == null) {
             voz = new TextToSpeech(c.getApplicationContext(), new TextToSpeech.OnInitListener() {
                 public void onInit(int st) { if (st == TextToSpeech.SUCCESS) { voz.setLanguage(new Locale("es", "ES")); decir(texto); } }

@@ -58,6 +58,16 @@ public class MainActivity extends Activity {
         android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(56 * dp, 56 * dp, android.view.Gravity.BOTTOM | android.view.Gravity.START);
         lp.setMargins(8 * dp, 8 * dp, 8 * dp, 8 * dp);
         raiz.addView(bImp, lp);
+        // Botón fijo 🔊: bajar o subir el volumen de los avisos (las teclas de volumen también lo cambian).
+        android.widget.Button bVol = new android.widget.Button(this);
+        bVol.setText("🔊");
+        bVol.setTextSize(20);
+        bVol.setAlpha(0.75f);
+        bVol.setOnClickListener(v -> ventanaVolumen());
+        android.widget.FrameLayout.LayoutParams lv = new android.widget.FrameLayout.LayoutParams(56 * dp, 56 * dp, android.view.Gravity.BOTTOM | android.view.Gravity.START);
+        lv.setMargins(72 * dp, 8 * dp, 8 * dp, 8 * dp);
+        raiz.addView(bVol, lv);
+        setVolumeControlStream(android.media.AudioManager.STREAM_ALARM);
         setContentView(raiz);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -203,5 +213,46 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         ui.removeCallbacks(reintentar);
         super.onDestroy();
+    }
+
+    /** Ventana del volumen: barra de 10 % a 100 %, se prueba al soltar. */
+    private void ventanaVolumen() {
+        final android.widget.TextView t = new android.widget.TextView(this);
+        final android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        sb.setMax(9); // 10 %, 20 % … 100 %
+        sb.setProgress(Sonido.volumen(this) / 10 - 1);
+        t.setText("Volumen de los avisos: " + Sonido.volumen(this) + " %");
+        t.setTextSize(18);
+        t.setPadding(0, 0, 0, 24);
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean u) { t.setText("Volumen de los avisos: " + (p + 1) * 10 + " %"); }
+            public void onStartTrackingTouch(android.widget.SeekBar s) { }
+            public void onStopTrackingTouch(android.widget.SeekBar s) { Sonido.guardarVolumen(MainActivity.this, (s.getProgress() + 1) * 10); probarSonido(); }
+        });
+        android.widget.LinearLayout ll = new android.widget.LinearLayout(this);
+        ll.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int dp = (int) getResources().getDisplayMetrics().density;
+        ll.setPadding(24 * dp, 16 * dp, 24 * dp, 8 * dp);
+        ll.addView(t);
+        ll.addView(sb);
+        new android.app.AlertDialog.Builder(this).setTitle("🔊 Volumen").setView(ll)
+                .setNeutralButton("Probar", (d, w) -> probarSonido())
+                .setPositiveButton("Listo", null).show();
+    }
+
+    private void probarSonido() {
+        final android.content.Context c = getApplicationContext();
+        new Thread(() -> Sonido.sonar(c, "campana", "")).start();
+    }
+
+    /* Teclas de volumen: suben o bajan el volumen de los avisos de 10 en 10 (y queda guardado). */
+    @Override public boolean onKeyDown(int code, android.view.KeyEvent e) {
+        if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            int v = Sonido.volumen(this) + (code == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 10 : -10);
+            Sonido.guardarVolumen(this, v);
+            android.widget.Toast.makeText(this, "🔊 Volumen de los avisos: " + Sonido.volumen(this) + " %", android.widget.Toast.LENGTH_SHORT).show();
+            return true;
+        }
+        return super.onKeyDown(code, e);
     }
 }
